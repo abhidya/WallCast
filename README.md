@@ -15,6 +15,8 @@
 [![No tracking](https://img.shields.io/badge/tracking-zero-brightgreen?style=flat-square)](#the-difference)
 [![Price](https://img.shields.io/badge/price-%240%20forever-brightgreen?style=flat-square)](#the-difference)
 
+[![Download for macOS](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_for_macOS-WallCast.dmg-55D987?style=for-the-badge)](https://github.com/abhidya/WallCast/releases/latest/download/WallCast.dmg)
+
 <br/>
 
 <img src="docs/screenshots/launcher.png" alt="WallCast launcher — cast media, share screen, queue a folder, open a WallMapper project, cast a link, or browse IPTV" width="760" />
@@ -129,7 +131,7 @@ WallCast/
 
 ## License
 
-[MIT](LICENSE) — free to use, fork, and ship.
+[MIT](LICENSE) — free to use, fork, and ship. Part of the [WallMapper](../README.md) project.
 
 <div align="center">
 <br/>
