@@ -65,4 +65,5 @@ Do not send this reply until every `<REQUIRED_...>` placeholder is replaced and 
 - Package identity: `org.wallmapper.WallCast`, version `1.0`, build `2`, universal `x86_64 arm64`
 - Unit suite: 311 executed, 2 skipped, 0 failed
 - Focused App Review suite: 8 executed, 0 failed
+- Accepted-size review-demo screenshot: `docs/screenshots/app-review/review-demo-2560x1600.png`
 - Required before sending: physical video URL, App Store screenshots, selected build, privacy/age/export answers, and final portal review

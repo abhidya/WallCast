@@ -110,9 +110,15 @@ OS-provided TLS. No export documentation needed.
 > • The app collects no data and uses no developer-operated cloud service. Its only server
 >   is the temporary on-device LAN listener described above; source: https://github.com/abhidya/WallCast
 
-## Screenshots (must be taken on a Mac — still TODO)
+## Screenshots
 
 Accepted sizes: 1280×800, 1440×900, 2560×1600, or 2880×1800. Suggested set:
+
+Captured from the current source-equivalent macOS build:
+
+- `docs/screenshots/app-review/review-demo-2560x1600.png` — accepted 2560×1600 size, clearly labelled simulated review environment. Suitable for App Review evidence; do not present it as physical-hardware playback.
+
+The public store screenshot set remains incomplete and should be captured after the physical-renderer rehearsal:
 
 1. Device list with discovered renderers + "Cast a Link" quick actions (hero shot)
 2. Now Playing: artwork header, transport controls, Up Next queue with thumbnails
