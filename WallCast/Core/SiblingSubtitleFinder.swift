@@ -27,8 +27,10 @@ enum SiblingSubtitleFinder {
         }
 
         let preferred = Set(preferredLanguages.map { $0.lowercased() })
-        return candidates.sorted { score($0, base: base, preferred: preferred) >
-                                   score($1, base: base, preferred: preferred) }
+        return candidates
+            .sorted { score($0, base: base, preferred: preferred) >
+                      score($1, base: base, preferred: preferred) }
+            .map(\.standardizedFileURL)
     }
 
     private static let formatRank: [String: Int] = ["srt": 100, "vtt": 80, "ass": 60, "ssa": 60, "sub": 40]

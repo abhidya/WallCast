@@ -6,6 +6,7 @@ import SwiftUI
 
 /// Content shown in the macOS menu bar extra (status menu icon).
 struct MenuBarExtraView: View {
+    @Environment(\.openWindow) private var openWindow
     @EnvironmentObject private var controller: CastController
     @State private var localVolume: Double = 50
 
@@ -22,8 +23,8 @@ struct MenuBarExtraView: View {
             }
             Divider()
             Button("Open WallCast") {
+                openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)
-                NSApp.windows.first?.makeKeyAndOrderFront(nil)
             }
             .keyboardShortcut("o", modifiers: [.command])
         }

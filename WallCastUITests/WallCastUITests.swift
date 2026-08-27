@@ -2,6 +2,7 @@
 //  WallCastUITests
 //  MIT License
 
+import AppKit
 import XCTest
 
 final class WallCastUITests: XCTestCase {
@@ -167,6 +168,15 @@ final class WallCastUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Choose TV or projector"].exists)
     }
 
+    func testQuickCastWithoutRendererShowsRecoveryChooser() {
+        launch(arguments: ["--wallcast-ui-quick-cast-no-renderer-fixture"])
+
+        _ = waitForText("Choose TV or projector")
+        XCTAssertTrue(app.staticTexts["rendererChooser.emptyState"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Search Again"].exists)
+        XCTAssertTrue(app.textFields["TV IP address, like 192.168.1.50"].exists)
+    }
+
     func testQuickCastTwoRendererFixtureShowsChooserThenStartsCast() {
         launch(arguments: ["--wallcast-ui-quick-cast-two-renderer-fixture"])
 
@@ -180,6 +190,60 @@ final class WallCastUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["WallCastQuickCastFixture.mp4"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["From video name: WallCastQuickCastFixture"].waitForExistence(timeout: 5))
+    }
+
+    func testClosedMainWindowCanBeReopenedFromWindowMenu() {
+        launch()
+
+        let mainWindow = app.windows.firstMatch
+        XCTAssertTrue(mainWindow.waitForExistence(timeout: 5))
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(mainWindow.waitForNonExistence(timeout: 5))
+
+        app.menuBars.menuBarItems["Window"].click()
+        let showWallCast = app.menuItems["Show WallCast"]
+        XCTAssertTrue(showWallCast.waitForExistence(timeout: 3))
+        showWallCast.click()
+
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testReviewDemoCommandOpensClearlyLabelledPrepopulatedWindow() {
+        launch()
+
+        app.menuBars.menuBarItems["Help"].click()
+        let openReviewDemo = app.menuItems["Open Review Demo"]
+        XCTAssertTrue(openReviewDemo.waitForExistence(timeout: 3))
+        openReviewDemo.click()
+
+        XCTAssertTrue(app.staticTexts["Review Demo — Simulated Devices"].waitForExistence(timeout: 5))
+        let demoTV = app.buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", "Review Demo TV (simulated)"))
+            .firstMatch
+        let demoProjector = app.buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", "Review Demo Projector (simulated)"))
+            .firstMatch
+        XCTAssertTrue(demoTV.waitForExistence(timeout: 5))
+        XCTAssertTrue(demoProjector.exists)
+
+        demoTV.click()
+
+        XCTAssertTrue(app.staticTexts["WallCast Review Sample"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Apple HLS Sample Stream"].exists)
+    }
+
+    func testReviewDemoURLSchemeOpensClearlyLabelledWindow() {
+        launch()
+
+        XCTAssertTrue(NSWorkspace.shared.open(URL(string: "wallcast://demo")!))
+
+        XCTAssertTrue(app.staticTexts["Review Demo — Simulated Devices"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.buttons
+                .matching(NSPredicate(format: "label CONTAINS %@", "Review Demo TV (simulated)"))
+                .firstMatch
+                .waitForExistence(timeout: 5)
+        )
     }
 
     func testOpenSubtitlesFixtureShowsFilenameSearchRankedResultsAndLoadsBest() {

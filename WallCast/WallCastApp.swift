@@ -20,14 +20,17 @@ struct WallCastApp: App {
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            ContentView()
-                .environmentObject(controller)
-                .onOpenURL { controller.handleURLScheme($0) }
+            WallCastMainWindow(controller: controller)
         }
         .commands {
             WallCastCommands(controller: controller)
         }
         .defaultLaunchBehavior(.presented)
+
+        Window("WallCast Review Demo", id: "review-demo") {
+            ReviewDemoRootView()
+        }
+        .defaultSize(width: 980, height: 720)
 
         MenuBarExtra {
             MenuBarExtraView()
@@ -49,6 +52,7 @@ struct WallCastApp: App {
             || WallCastLaunchArguments.contains(WallCastLaunchArguments.subtitlesFixture, in: arguments)
             || WallCastLaunchArguments.contains(WallCastLaunchArguments.discoveryErrorFixture, in: arguments)
             || WallCastLaunchArguments.contains(WallCastLaunchArguments.controlErrorFixture, in: arguments)
+            || WallCastLaunchArguments.contains(WallCastLaunchArguments.quickCastNoRendererFixture, in: arguments)
             || WallCastLaunchArguments.contains(WallCastLaunchArguments.quickCastSingleRendererFixture, in: arguments)
             || WallCastLaunchArguments.contains(WallCastLaunchArguments.quickCastTwoRendererFixture, in: arguments) {
             let openSubtitlesSettingsStore = FixtureOpenSubtitlesSettingsStore()
@@ -91,6 +95,79 @@ struct WallCastApp: App {
             return controller
         }
         return CastController()
+    }
+
+    static func makeReviewDemoController() -> CastController {
+        let controller = CastController(
+            openSubtitlesSettingsStore: FixtureOpenSubtitlesSettingsStore(),
+            openSubtitlesCredentialStore: FixtureOpenSubtitlesCredentialStore(passwords: [
+                "fixture-user": "fixture-password"
+            ]),
+            openSubtitlesClient: OpenSubtitlesClient(
+                userAgent: "WallCast Review Demo v1.0",
+                httpClient: FixtureOpenSubtitlesHTTPClient()
+            ),
+            discoverer: NoopDeviceDiscoverer(),
+            castingSession: FixturePlaybackSession(),
+            discoverySettleDelayNanoseconds: 0,
+            startsBonjourDiscovery: false
+        )
+        applyDiagnosticsFixture(to: controller)
+        applyOpenSubtitlesFixture(to: controller)
+
+        let demoRenderers = [
+            reviewDemoDevice(
+                id: "uuid:wallcast-review-demo-tv",
+                name: "Review Demo TV (simulated)",
+                port: 8008
+            ),
+            reviewDemoDevice(
+                id: "uuid:wallcast-review-demo-projector",
+                name: "Review Demo Projector (simulated)",
+                port: 8010
+            ),
+        ]
+        controller.devices = demoRenderers
+        controller.selectedRenderer = demoRenderers[0]
+        controller.preferredRendererID = demoRenderers[0].id
+        controller.nowCastingTitle = "WallCast Review Sample"
+        controller.playback = PlaybackState(
+            transportState: "PLAYING",
+            trackURI: ReviewDemoMode.sampleMediaURL.absoluteString,
+            trackTitle: "WallCast Review Sample",
+            position: 42,
+            duration: 180,
+            volume: 35,
+            muted: false
+        )
+        controller.enqueueItems([
+            PlaybackQueueEntry(
+                remoteURL: ReviewDemoMode.sampleMediaURL,
+                title: "Apple HLS Sample Stream"
+            ),
+            PlaybackQueueEntry(
+                remoteURL: ReviewDemoMode.sampleMediaURL,
+                title: "Review Queue Example"
+            ),
+        ])
+        return controller
+    }
+
+    private static func reviewDemoDevice(id: String, name: String, port: Int) -> DLNADevice {
+        DLNADevice(
+            id: id,
+            friendlyName: name,
+            manufacturer: "WallCast Review Demo",
+            modelName: "Simulated Renderer — no hardware playback claimed",
+            deviceType: "urn:schemas-upnp-org:device:MediaRenderer:1",
+            location: URL(string: "http://127.0.0.1:\(port)/rootDesc.xml")!,
+            services: [
+                UPnPService(
+                    serviceType: "urn:schemas-upnp-org:service:AVTransport:1",
+                    controlURL: URL(string: "http://127.0.0.1:\(port)/AVTransport/control")!
+                )
+            ]
+        )
     }
 
     private static func applyDiagnosticsFixture(to controller: CastController) {
@@ -247,6 +324,141 @@ struct WallCastApp: App {
     }
 }
 
+enum ReviewDemoMode {
+    static let sampleMediaURL = URL(
+        string: "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8"
+    )!
+
+    static func isRequest(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "wallcast" && url.host?.lowercased() == "demo"
+    }
+}
+
+private struct WallCastMainWindow: View {
+    @Environment(\.openWindow) private var openWindow
+    @ObservedObject var controller: CastController
+    @ObservedObject private var externalMediaOpenBridge = ExternalMediaOpenBridge.shared
+    @State private var externallyOpenedFileURLs: [URL] = []
+    @State private var showExternalRendererChooser = false
+
+    var body: some View {
+        ContentView()
+            .environmentObject(controller)
+            .onOpenURL { url in
+                if ReviewDemoMode.isRequest(url) {
+                    openWindow(id: "review-demo")
+                } else {
+                    controller.handleURLScheme(url)
+                }
+            }
+            .onAppear {
+                externalMediaOpenBridge.installMainWindowOpener {
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                consumeExternalMediaOpenIfNeeded()
+            }
+            .onChange(of: externalMediaOpenBridge.pendingFileURLs) { _, _ in
+                consumeExternalMediaOpenIfNeeded()
+            }
+            .sheet(isPresented: $showExternalRendererChooser) {
+                RendererChooserView(
+                    title: "Choose TV or projector",
+                    selection: controller.rendererSelection,
+                    isDiscovering: controller.isDiscovering,
+                    onSelect: { renderer in
+                        guard !externallyOpenedFileURLs.isEmpty else { return }
+                        castExternallyOpenedFiles(externallyOpenedFileURLs, to: renderer)
+                    },
+                    onRefresh: { controller.refresh() },
+                    onAddManually: { address in
+                        Task { await controller.addManually(address: address) }
+                    }
+                )
+            }
+    }
+
+    private func consumeExternalMediaOpenIfNeeded() {
+        let fileURLs = externalMediaOpenBridge.consumePendingFileURLs()
+        routeExternalMediaOpen(fileURLs)
+    }
+
+    private func routeExternalMediaOpen(_ fileURLs: [URL]) {
+        guard !fileURLs.isEmpty else { return }
+        externallyOpenedFileURLs = fileURLs
+        if let renderer = controller.rendererSelection.automaticQuickCastRenderer {
+            castExternallyOpenedFiles(fileURLs, to: renderer)
+        } else {
+            showExternalRendererChooser = true
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    private func castExternallyOpenedFiles(_ fileURLs: [URL], to renderer: DLNADevice) {
+        showExternalRendererChooser = false
+        Task {
+            let succeeded = await controller.castLocalFiles(fileURLs, to: renderer)
+            externallyOpenedFileURLs = []
+            if succeeded {
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+    }
+}
+
+@MainActor
+private final class ExternalMediaOpenBridge: ObservableObject {
+    static let shared = ExternalMediaOpenBridge()
+
+    @Published private(set) var pendingFileURLs: [URL] = []
+    private var openMainWindow: (() -> Void)?
+
+    private init() {}
+
+    func installMainWindowOpener(_ opener: @escaping () -> Void) {
+        openMainWindow = opener
+    }
+
+    func requestMainWindow() {
+        openMainWindow?()
+    }
+
+    func post(_ fileURLs: [URL]) {
+        pendingFileURLs = fileURLs
+    }
+
+    func consumePendingFileURLs() -> [URL] {
+        let fileURLs = pendingFileURLs
+        pendingFileURLs = []
+        return fileURLs
+    }
+}
+
+private struct ReviewDemoRootView: View {
+    @StateObject private var controller = WallCastApp.makeReviewDemoController()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Review Demo — Simulated Devices")
+                    .font(.headline)
+                Text("This pre-populated window demonstrates WallCast’s interface. Demo devices do not claim real hardware playback; the separate review video shows the physical workflow.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("Sample link: \(ReviewDemoMode.sampleMediaURL.absoluteString)")
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(.regularMaterial)
+
+            ContentView()
+                .environmentObject(controller)
+        }
+    }
+}
+
 final class WallCastAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("--wallcast-ui-") }) else { return }
@@ -275,7 +487,6 @@ final class WallCastAppDelegate: NSObject, NSApplicationDelegate {
     // Media files: cast first, enqueue rest (mirrors DeviceListView drop behaviour).
     // M3U/M3U8 playlists: import all channels to Up Next.
     func application(_ application: NSApplication, open urls: [URL]) {
-        guard let controller = CastIntentBridge.shared.controller else { return }
         let fileURLs = urls.filter { $0.isFileURL }
         guard !fileURLs.isEmpty else { return }
 
@@ -288,18 +499,23 @@ final class WallCastAppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if !mediaFiles.isEmpty {
-            let entries = mediaFiles.map { PlaybackQueueEntry(localFile: $0) }
-            Task {
-                await controller.castEntry(entries[0])
-                if entries.count > 1 { controller.enqueueItems(Array(entries.dropFirst())) }
-            }
+            postExternalMediaOpen(mediaFiles)
         }
+        guard let controller = CastIntentBridge.shared.controller else { return }
         for url in playlistFiles {
             Task {
                 guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
                 let channels = M3UPlaylist.parse(text)
                 controller.importPlaylist(channels)
             }
+        }
+    }
+
+    private func postExternalMediaOpen(_ fileURLs: [URL]) {
+        Task { @MainActor in
+            ExternalMediaOpenBridge.shared.requestMainWindow()
+            ExternalMediaOpenBridge.shared.post(fileURLs)
+            NSApp.activate(ignoringOtherApps: true)
         }
     }
 }

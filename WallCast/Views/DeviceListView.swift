@@ -242,16 +242,7 @@ struct DeviceListView: View {
             #endif // !MAS_BUILD
         }
         .dropDestination(for: URL.self) { urls, _ in
-            let sorted = urls.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-            let fileEntries = sorted.filter { $0.isFileURL }.map { PlaybackQueueEntry(localFile: $0) }
-            let webEntries = sorted
-                .filter { !$0.isFileURL && ($0.scheme == "http" || $0.scheme == "https") }
-                .map { PlaybackQueueEntry(remoteURL: $0) }
-            let all = fileEntries + webEntries
-            guard !all.isEmpty else { return false }
-            Task { await controller.castEntry(all[0]) }
-            if all.count > 1 { controller.enqueueItems(Array(all.dropFirst())) }
-            return true
+            handleHomeDrop(urls)
         }
         .navigationTitle("WallCast")
         .toolbar {
@@ -435,9 +426,7 @@ struct DeviceListView: View {
             allowedContentTypes: [.movie, .video, .audio, .image],
             allowsMultipleSelection: true
         ) { result in
-            if case .success(let urls) = result, !urls.isEmpty {
-                routeCastSource(urls)
-            }
+            handleQuickCastImport(result)
         }
         .fileImporter(
             isPresented: $showFolderEnqueue,
@@ -563,6 +552,39 @@ struct DeviceListView: View {
         }
     }
 
+    private func handleHomeDrop(_ urls: [URL]) -> Bool {
+        let sorted = urls.sorted {
+            $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
+        }
+        let fileURLs = sorted.filter(\.isFileURL)
+        let webEntries = sorted
+            .filter { !$0.isFileURL && ($0.scheme == "http" || $0.scheme == "https") }
+            .map { PlaybackQueueEntry(remoteURL: $0) }
+        guard !fileURLs.isEmpty || !webEntries.isEmpty else { return false }
+
+        if !fileURLs.isEmpty {
+            // Use the same visible renderer-selection recovery as Choose
+            // Files. The old direct castEntry path silently queued a drop
+            // when no renderer existed, which looked unresponsive.
+            routeCastSource(fileURLs)
+            if !webEntries.isEmpty { controller.enqueueItems(webEntries) }
+        } else if let first = webEntries.first {
+            Task { await controller.castEntry(first) }
+            if webEntries.count > 1 { controller.enqueueItems(Array(webEntries.dropFirst())) }
+        }
+        return true
+    }
+
+    private func handleQuickCastImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard !urls.isEmpty else { return }
+            routeCastSource(urls)
+        case .failure(let error):
+            controller.lastError = "Could not choose files: \(error.localizedDescription)"
+        }
+    }
+
     private func cast(_ fileURLs: [URL], to renderer: DLNADevice) {
         Task {
             let succeeded = await controller.castLocalFiles(fileURLs, to: renderer)
@@ -581,7 +603,8 @@ struct DeviceListView: View {
 
     private func applyQuickCastFixtureIfNeeded() {
         guard !didApplyQuickCastFixture else { return }
-        let hasFixture = WallCastLaunchArguments.contains(WallCastLaunchArguments.quickCastSingleRendererFixture)
+        let hasFixture = WallCastLaunchArguments.contains(WallCastLaunchArguments.quickCastNoRendererFixture)
+            || WallCastLaunchArguments.contains(WallCastLaunchArguments.quickCastSingleRendererFixture)
             || WallCastLaunchArguments.contains(WallCastLaunchArguments.quickCastTwoRendererFixture)
         guard hasFixture else { return }
         didApplyQuickCastFixture = true

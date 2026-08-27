@@ -4,6 +4,13 @@ Scope: coverage artifact for the current/next UX product pass on quick-cast, reu
 
 This plan is based on the current SwiftUI/core implementation and existing XCTest suite as of this branch. It does not change app behavior.
 
+## CLI Gates
+
+- App Review/source regressions: `./scripts/run-app-review-regressions.sh`. This builds only the app + unit target, then runs `PrivacyAndProductClaimTests` directly so a stale macOS `testmanagerd` control session cannot block source-policy verification.
+- Unit tests on a healthy Xcode host: `xcodebuild test -project WallCast.xcodeproj -scheme WallCast-UnitTests -destination 'platform=macOS'`.
+- Full app + UI suite on a healthy Xcode host: `xcodebuild test -project WallCast.xcodeproj -scheme WallCast -destination 'platform=macOS'`.
+- `WallCast-UnitTests` excludes the UI runner and starts the app host with the deterministic `--wallcast-ui-empty` no-network fixture. Keep the full scheme for window and interaction coverage.
+
 ## Product Stories and Requirement Mapping
 
 | Story | Requirement source | Current coverage | Remaining target coverage |
@@ -108,6 +115,14 @@ Current shape: `RendererChooserView` has a narrow callback API, and pure selecti
 2. `quick-cast prompts for renderer after choosing file`
    - Use UI-test launch configuration or a test-only file-picker abstraction.
    - Assert renderer chooser appears before transport commands are sent.
+   - Covered for the deterministic file-selection fixture by
+     `WallCastUITests.testQuickCastWithoutRendererShowsRecoveryChooser`.
+   - Guarded structurally for home Finder drops by
+     `PrivacyAndProductClaimTests.testHomeDropLocalFilesUseVisibleQuickCastRecovery`,
+     which prevents local drops from regressing to the silent `castEntry` path.
+   - Guarded structurally for Dock/Finder `Open With` by
+     `PrivacyAndProductClaimTests.testDockOpenLocalFilesUseVisibleQuickCastRecovery`,
+     which keeps app-open media files on the same visible quick-cast recovery route.
 
 3. `last renderer is offered first for repeat casts`
    - Last-renderer memory is persisted locally; assert repeat quick-cast highlights that renderer after app relaunch.
@@ -115,7 +130,11 @@ Current shape: `RendererChooserView` has a narrow callback API, and pure selecti
 4. `server item and local file share chooser labels and empty states`
    - Prevent drift between the two entry points.
 
-Implementation gap: native `fileImporter` is hard to drive in UI tests. Add a small file-selection abstraction or launch-argument bypass for test builds.
+Implementation gap: native `fileImporter`, real Finder drag/drop, and Dock/Finder
+`Open With` remain hard to drive reliably in UI tests. The current suite uses
+launch-argument fixtures and source-level regression guards; close the App Review
+evidence loop with a signed `WallCast-MAS` manual smoke of Choose Files, Finder
+drop, and Dock/Finder `Open With`.
 
 ### Discovery Failure and Diagnostics Tests
 

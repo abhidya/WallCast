@@ -13,6 +13,7 @@ enum WallCastLaunchArguments {
     static let subtitlesFixture = "--wallcast-ui-subtitles-fixture"
     static let discoveryErrorFixture = "--wallcast-ui-discovery-error-fixture"
     static let controlErrorFixture = "--wallcast-ui-control-error-fixture"
+    static let quickCastNoRendererFixture = "--wallcast-ui-quick-cast-no-renderer-fixture"
     static let quickCastSingleRendererFixture = "--wallcast-ui-quick-cast-single-renderer-fixture"
     static let quickCastTwoRendererFixture = "--wallcast-ui-quick-cast-two-renderer-fixture"
 

@@ -2,12 +2,14 @@
 //  WallCast
 //  MIT License
 
+import AppKit
 import SwiftUI
 
 /// Menu-bar commands for WallCast.
 /// Registered via .commands { WallCastCommands(controller: controller) } in WallCastApp.
 /// Uses @ObservedObject so the Mute label stays in sync without @FocusedObject.
 struct WallCastCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
     @ObservedObject var controller: CastController
 
     var body: some Commands {
@@ -16,6 +18,21 @@ struct WallCastCommands: Commands {
                 .keyboardShortcut("l")
             Button("Rescan for Devices") { controller.refresh() }
                 .keyboardShortcut("r")
+        }
+
+        CommandGroup(after: .windowArrangement) {
+            Button("Show WallCast") {
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            .keyboardShortcut("0")
+        }
+
+        CommandGroup(after: .help) {
+            Button("Open Review Demo") {
+                openWindow(id: "review-demo")
+                NSApp.activate(ignoringOtherApps: true)
+            }
         }
 
         CommandMenu("Playback") {

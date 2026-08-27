@@ -80,9 +80,20 @@ OS-provided TLS. No export documentation needed.
 
 ## Review notes (paste into "Notes" for App Review)
 
-> WallCast is a DLNA/UPnP control point. Casting requires a DLNA renderer or Chromecast on
-> the same LAN as the review machine. Without one, you can still review the full UI:
-> device list, manual add-by-IP, queue management, playlist import, Diagnostics, and About.
+> WallCast is a DLNA/UPnP control point. Real casting requires a compatible renderer or
+> Chromecast on the same LAN as the review Mac.
+>
+> REVIEW DEMO MODE
+> 1. Launch WallCast.
+> 2. Choose Help > Open Review Demo, or open `wallcast://demo` on the review Mac.
+> 3. A separate, clearly labelled Review Demo window opens with pre-populated simulated
+>    renderers, Now Playing state, Up Next items, subtitle results, and Diagnostics.
+> 4. Sample media link:
+>    https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8
+>
+> Demo devices are explicitly marked simulated and do not claim real hardware playback.
+> The physical-hardware video below demonstrates the real pairing and casting workflow:
+> <INSERT PHYSICAL MAC + RENDERER DEMO VIDEO URL>
 >
 > • No account is needed for any feature. The optional OpenSubtitles integration requires
 >   the reviewer's own free OpenSubtitles API key; all other features work without it.
@@ -92,7 +103,12 @@ OS-provided TLS. No export documentation needed.
 > • This build excludes AirPlay entirely (compiled out via the MAS build configuration).
 > • Screen casting requests the standard Screen Recording permission and streams only to
 >   user-selected devices on the local network.
-> • The app collects no data and has no servers; source: https://github.com/abhidya/WallCast
+> • `com.apple.security.network.server` is required because WallCast starts an embedded
+>   LAN HTTP listener when the user casts a local file, delivers a screen-cast stream, or
+>   enables the optional Jam page. Compatible TVs request those streams directly from the
+>   Mac. WallCast also listens for SSDP discovery responses from local renderers.
+> • The app collects no data and uses no developer-operated cloud service. Its only server
+>   is the temporary on-device LAN listener described above; source: https://github.com/abhidya/WallCast
 
 ## Screenshots (must be taken on a Mac — still TODO)
 

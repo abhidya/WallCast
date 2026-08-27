@@ -352,6 +352,21 @@ final class CastSourceRoutingTests: XCTestCase {
     }
 }
 
+final class ReviewDemoModeTests: XCTestCase {
+    func testRecognizesOnlyWallCastDemoLinks() {
+        XCTAssertTrue(ReviewDemoMode.isRequest(URL(string: "wallcast://demo")!))
+        XCTAssertTrue(ReviewDemoMode.isRequest(URL(string: "WALLCAST://DEMO")!))
+        XCTAssertFalse(ReviewDemoMode.isRequest(URL(string: "wallcast://cast?url=https://example.com/video.mp4")!))
+        XCTAssertFalse(ReviewDemoMode.isRequest(URL(string: "https://example.com/demo")!))
+    }
+
+    func testSampleMediaUsesAppleHTTPSStream() {
+        XCTAssertEqual(ReviewDemoMode.sampleMediaURL.scheme, "https")
+        XCTAssertEqual(ReviewDemoMode.sampleMediaURL.host, "devstreaming-cdn.apple.com")
+        XCTAssertEqual(ReviewDemoMode.sampleMediaURL.pathExtension, "m3u8")
+    }
+}
+
 final class DiagnosticsReportTests: XCTestCase {
     private enum FixtureError: LocalizedError {
         case failed
